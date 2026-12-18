@@ -188,6 +188,28 @@ saved; whatever is set in the web UI wins. Without the file, the syslog host
 defaults to empty (syslog off). `tools/ota-flash-when-reachable.sh` takes the
 device IP as an argument or `WATER_HEATER_IP`.
 
+## Heartbeat watchdog ✨ NEW (2026-12-18)
+
+`tools/heartbeat-watchdog.sh` runs on the syslog collector and alerts when the
+device's 15-minute `[heartbeat] alive` syslog line stops (default threshold
+40 min). It sends its own mail with `mail -s`, once when heartbeats stop,
+again every 6 h while they stay stopped (`REPEAT_MIN`), and once when they
+come back. It searches the live log and the rotated `.1` file, so nightly log
+rotation doesn't cause a false alarm.
+
+```cron
+MAILTO=""
+ALERT_TO=you@example.com
+*/10 * * * * /usr/local/bin/heartbeat-watchdog.sh
+```
+
+Don't rely on cron's own `MAILTO` for the alert: cron writes a `From:` header
+with no domain, and relays that only accept the authenticated mailbox as the
+sender (IONOS, via ssmtp) reject it with 554. Other settings (environment):
+`LOGFILE`, `MAX_AGE_MIN`, `REPEAT_MIN`, `STATE_FILE`
+(`/var/tmp/heartbeat-watchdog.state`), `MAIL_CMD`. Without `ALERT_TO` it
+prints the alert to stdout instead.
+
 ## Tests ✨ NEW (v1.9.3)
 
 ```bash
@@ -208,6 +230,9 @@ the firmware runs — into a small host library and drive it through ctypes.
 - `tests/test_flash_detection.py` — scenario tests, a check that the `.ino`
   really calls into `detectors.h`, and an end-to-end `arduino-cli compile`
   (skipped if the esp32 core isn't installed).
+- `tests/test_heartbeat_watchdog.py` ✨ NEW — end-to-end tests of
+  `tools/heartbeat-watchdog.sh` with a fake `mail` and a fixed clock
+  (needs `bash`; sends nothing).
 
 Two tests are marked `xfail(strict=True)`: they are known findings awaiting a
 decision (see CHANGELOG 2026-11-18). If one starts passing, pytest fails, so

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-18: heartbeat watchdog alerts actually get delivered
+
+- **Fixed:** no watchdog alert had ever reached the inbox. Cron mailed the script's output with a header `From: <user> (Cron Daemon)` (no domain); ssmtp passes an existing From header through, and IONOS rejects any From that isn't the authenticated mailbox, so every alert got `554`. The collector's mail log showed 55 cron mails between 2026-11-15 and 2026-12-18, all rejected, while every hand-sent `mail` was delivered. ✨ NEW: the script now sends its own mail with `mail -s` to `ALERT_TO`; cron runs it with `MAILTO=""`.
+- **Fixed:** false "no heartbeat found at all" alerts after the nightly log rotation. The live log has no heartbeat until the next one arrives, so the script now also searches `waterheater.log.1`.
+- **Changed:** ✨ NEW one alert per outage instead of one every 10 minutes. "heartbeat lost" on the first failure, "heartbeat still lost" every `REPEAT_MIN` (default 360 min), "heartbeat back" on recovery. State lives in `STATE_FILE`. If sending fails the state isn't updated, so the next run retries (exit code 2).
+- **Tests:** ✨ NEW `tests/test_heartbeat_watchdog.py`, 11 end-to-end tests run the real script with a fake `mail` and a fixed clock. `pytest tests/`: 47 passed, 2 xfailed.
+- **Impact:** the deployed copy and crontab on the collector were updated the same day.
+
 ## 2026-11-18: v1.9.3, decision logic property-tested on the host
 
 - **Changed:** ✨ NEW `water_heater_monitor/detectors.h` holds the decision logic: the flash-code state machine, heating-cycle detector, hourly buckets, alert hysteresis and reading validation. It has no Arduino includes, and the `.ino` calls into it. Behaviour is unchanged apart from the fixes below, plus two harmless ones: the state machine now stamps times with the sample's `millis()` instead of a fresh `millis()` call microseconds later, and cycle durations use one `millis()` instead of four.
